@@ -1,0 +1,11 @@
+{
+  "title": "CaseMate AI",
+  "description": "AI-powered legal case management for law firms to organize cases, clients, documents, tasks, and court dates in one streamlined workspace.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
