@@ -87,7 +87,9 @@ code/
    ```bash
    cp .env.example .env
    ```
-   *Edit `.env` to configure your `JWT_SECRET_KEY`, `AI_API_KEY` (OpenAI / Anthropic / Gemini), and Meta WhatsApp credentials if applicable.*
+   Edit `.env` before the first start. Set `JWT_SECRET_KEY` to a cryptographically random value of at least 32 characters and set a unique `ADMIN_BOOTSTRAP_PASSWORD`. The application refuses to bootstrap an administrator without an explicit password. In development only, an unset JWT key is generated temporarily and invalidates sessions on restart.
+
+   For local testing without external services, set `AI_PROVIDER="mock"`, leave `AI_API_KEY` empty, and set `WHATSAPP_ENABLED=true` while leaving Meta credentials empty. WhatsApp sends are then simulated. Configure real provider credentials through a secure secrets manager, not a shared archive.
 
 5. **Run the API server**:
    ```bash

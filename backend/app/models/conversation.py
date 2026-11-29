@@ -19,6 +19,12 @@ class Conversation(Base):
         nullable=True,
         index=True,
     )
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(
         DateTime,

@@ -1,4 +1,6 @@
+import logging
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -6,6 +8,28 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 env_path = BASE_DIR / ".env"
 load_dotenv(dotenv_path=env_path)
+
+
+def _resolve_jwt_secret_key(environment: str, configured_key: str) -> str:
+    key = configured_key.strip()
+    is_production = environment.lower() in ("production", "prod")
+    is_placeholder = any(
+        marker in key.lower()
+        for marker in ("insecure", "replace", "placeholder", "your_", "change_me")
+    )
+
+    if not key or is_placeholder:
+        if is_production:
+            raise RuntimeError("Set a non-placeholder JWT_SECRET_KEY in production.")
+        logging.getLogger(__name__).warning(
+            "JWT_SECRET_KEY is unset or a placeholder; using a temporary development key. "
+            "Sessions will expire when the application restarts."
+        )
+        return secrets.token_urlsafe(48)
+
+    if is_production and len(key) < 32:
+        raise RuntimeError("JWT_SECRET_KEY must contain at least 32 characters in production.")
+    return key
 
 
 class Settings:
@@ -31,13 +55,13 @@ class Settings:
     PORT: int = int(os.getenv("PORT", "8000"))
 
     # Authentication & JWT configuration
-    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "casemate-ai-insecure-dev-secret-key-replace-in-production-32bytes")
+    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "").strip()
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 hours default
 
     # Admin bootstrap credentials (used to initialize root admin if no users exist)
     ADMIN_BOOTSTRAP_EMAIL: str = os.getenv("ADMIN_BOOTSTRAP_EMAIL", "admin@casemate.ai")
-    ADMIN_BOOTSTRAP_PASSWORD: str = os.getenv("ADMIN_BOOTSTRAP_PASSWORD", "AdminPass123!")
+    ADMIN_BOOTSTRAP_PASSWORD: str = os.getenv("ADMIN_BOOTSTRAP_PASSWORD", "").strip()
     ADMIN_BOOTSTRAP_NAME: str = os.getenv("ADMIN_BOOTSTRAP_NAME", "Administrator")
 
     # Document upload configurations
@@ -106,4 +130,8 @@ class Settings:
 
 
 settings = Settings()
+settings.JWT_SECRET_KEY = _resolve_jwt_secret_key(
+    settings.ENVIRONMENT,
+    settings.JWT_SECRET_KEY,
+)
 

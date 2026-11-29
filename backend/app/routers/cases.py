@@ -8,7 +8,11 @@ from app.models.case import Case
 from app.models.client import Client
 from app.models.user import User, UserRole
 from app.schemas.case import CaseCreate, CaseUpdate, CaseResponse
-from app.auth import get_current_user, require_lawyer_or_admin
+from app.auth import (
+    get_current_user,
+    require_lawyer_or_admin,
+    check_case_access,
+)
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
 
@@ -200,6 +204,11 @@ def update_case(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Case with identifier '{identifier}' not found",
         )
+    if not check_case_access(case, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to update this case.",
+        )
 
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -246,6 +255,11 @@ def delete_case(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Case with identifier '{identifier}' not found",
+        )
+    if not check_case_access(case, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to delete this case.",
         )
 
     db.delete(case)

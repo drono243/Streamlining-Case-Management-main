@@ -20,7 +20,11 @@ from app.models.court_order_analysis import CourtOrderAnalysisRecord
 from app.models.conversation import Conversation, ChatMessage
 from app.models.case import Case
 from app.models.user import User, UserRole
-from app.auth import get_current_user, require_lawyer_or_admin
+from app.auth import (
+    get_current_user,
+    require_lawyer_or_admin,
+    check_case_access,
+)
 from app.services import document_processor, ai_provider, rag_service
 from app.services import court_order_reader
 from app.schemas.ai import (
@@ -40,6 +44,21 @@ from app.schemas.court_order import (
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ai", tags=["AI Assistant"])
 COURT_ORDER_DISCLAIMER = court_order_reader.COURT_ORDER_DISCLAIMER
+
+
+def _can_access_conversation(
+    conversation: Conversation,
+    current_user: User,
+    db: Session,
+) -> bool:
+    if current_user.role == UserRole.ADMIN.value:
+        return True
+    if conversation.case_id:
+        return bool(
+            conversation.case
+            and check_case_access(conversation.case, current_user, db)
+        )
+    return conversation.user_id == current_user.id
 
 
 def _read_court_order_pdf(document_id: int, db: Session) -> tuple[Document, list[dict], int]:
@@ -314,28 +333,15 @@ def chat(
         c = db.query(Case).filter(Case.id == req.case_id).first()
         if not c:
             raise HTTPException(404, f"Case {req.case_id} not found.")
-        if current_user.role == UserRole.STAFF.value:
-            from app.models.task import Task
-            has_task = db.query(Task).filter(
-                Task.case_id == c.id,
-                Task.assigned_to.ilike(f"%{current_user.full_name}%"),
-            ).first() is not None
-            is_assigned = current_user.full_name.lower() in (c.assigned_lawyer or "").lower()
-            if not (has_task or is_assigned):
-                raise HTTPException(403, "You are not authorized to query this case.")
+        if not check_case_access(c, current_user, db):
+            raise HTTPException(403, "You are not authorized to query this case.")
 
     if req.document_id:
         doc = db.query(Document).filter(Document.id == req.document_id).first()
         if not doc:
             raise HTTPException(404, f"Document {req.document_id} not found.")
-        if current_user.role == UserRole.STAFF.value and doc.case_id:
-            from app.models.task import Task
-            has_task = db.query(Task).filter(
-                Task.case_id == doc.case_id,
-                Task.assigned_to.ilike(f"%{current_user.full_name}%"),
-            ).first() is not None
-            if not has_task:
-                raise HTTPException(403, "You are not authorized to query this document.")
+        if doc.case and not check_case_access(doc.case, current_user, db):
+            raise HTTPException(403, "You are not authorized to query this document.")
 
     # 1. Resolve or create conversation
     conversation: Conversation | None = None
@@ -345,10 +351,21 @@ def chat(
         ).first()
         if not conversation:
             raise HTTPException(404, "Conversation not found.")
+        if not _can_access_conversation(conversation, current_user, db):
+            raise HTTPException(403, "You are not authorized to use this conversation.")
+        if req.case_id is not None and conversation.case_id != req.case_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A conversation cannot be moved to a different case.",
+            )
 
     if conversation is None:
         title = req.message[:80].strip() or "New conversation"
-        conversation = Conversation(title=title, case_id=req.case_id)
+        conversation = Conversation(
+            title=title,
+            case_id=req.case_id,
+            user_id=current_user.id,
+        )
         db.add(conversation)
         db.flush()
 
@@ -439,15 +456,8 @@ def list_conversations(
     )
     result = []
     for c in convs:
-        # If staff, filter out conversations for cases they cannot access
-        if current_user.role == UserRole.STAFF.value and c.case_id:
-            from app.models.task import Task
-            has_task = db.query(Task).filter(
-                Task.case_id == c.case_id,
-                Task.assigned_to.ilike(f"%{current_user.full_name}%"),
-            ).first() is not None
-            if not has_task:
-                continue
+        if not _can_access_conversation(c, current_user, db):
+            continue
 
         msg_count = db.query(func.count(ChatMessage.id)).filter(
             ChatMessage.conversation_id == c.id
@@ -475,14 +485,8 @@ def get_conversation(
     if not conv:
         raise HTTPException(404, "Conversation not found.")
 
-    if current_user.role == UserRole.STAFF.value and conv.case_id:
-        from app.models.task import Task
-        has_task = db.query(Task).filter(
-            Task.case_id == conv.case_id,
-            Task.assigned_to.ilike(f"%{current_user.full_name}%"),
-        ).first() is not None
-        if not has_task:
-            raise HTTPException(403, "You are not authorized to view this conversation.")
+    if not _can_access_conversation(conv, current_user, db):
+        raise HTTPException(403, "You are not authorized to view this conversation.")
 
     case_number = None
     if conv.case_id:
@@ -519,6 +523,8 @@ def delete_conversation(
     conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
     if not conv:
         raise HTTPException(404, "Conversation not found.")
+    if not _can_access_conversation(conv, current_user, db):
+        raise HTTPException(403, "You are not authorized to delete this conversation.")
     db.delete(conv)
     db.commit()
 

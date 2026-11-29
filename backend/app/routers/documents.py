@@ -23,7 +23,12 @@ from app.models.document import Document
 from app.models.case import Case
 from app.models.client import Client
 from app.models.user import User, UserRole
-from app.auth import get_current_user, require_lawyer_or_admin
+from app.auth import (
+    get_current_user,
+    require_lawyer_or_admin,
+    check_case_access,
+    check_client_access,
+)
 from app.schemas.document import DocumentResponse
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -380,6 +385,19 @@ def delete_document(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Document with ID {document_id} not found.",
         )
+    if current_user.role != UserRole.ADMIN.value:
+        if doc.case and not check_case_access(doc.case, current_user, db):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorized to delete this document.",
+            )
+        if not doc.case and (
+            not doc.client or not check_client_access(doc.client, current_user, db)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorized to delete this document.",
+            )
 
     # Delete physical file from disk
     try:

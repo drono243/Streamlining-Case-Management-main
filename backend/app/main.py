@@ -32,7 +32,21 @@ async def lifespan(app: FastAPI):
                     conn.execute(text("ALTER TABLE scheduled_reminders ADD COLUMN claimed_at DATETIME"))
                 if "worker_id" not in rem_cols:
                     conn.execute(text("ALTER TABLE scheduled_reminders ADD COLUMN worker_id VARCHAR(100)"))
-                conn.commit()
+            conversation_cols = [
+                c[1] for c in conn.execute(text("PRAGMA table_info(conversations)")).fetchall()
+            ]
+            if conversation_cols and "user_id" not in conversation_cols:
+                conn.execute(
+                    text("ALTER TABLE conversations ADD COLUMN user_id INTEGER REFERENCES users(id)")
+                )
+            if conversation_cols:
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_conversations_user_id "
+                        "ON conversations (user_id)"
+                    )
+                )
+            conn.commit()
         except Exception as e:
             print(f"[!] Safe migration notice: {e}")
 
@@ -44,6 +58,10 @@ async def lifespan(app: FastAPI):
     try:
         admin_count = db.query(User).filter(User.role == UserRole.ADMIN.value).count()
         if admin_count == 0:
+            if not settings.ADMIN_BOOTSTRAP_PASSWORD:
+                raise RuntimeError(
+                    "Set ADMIN_BOOTSTRAP_PASSWORD before starting with no administrator account."
+                )
             bootstrap_admin = User(
                 email=settings.ADMIN_BOOTSTRAP_EMAIL.lower().strip(),
                 full_name=settings.ADMIN_BOOTSTRAP_NAME.strip(),
@@ -55,7 +73,7 @@ async def lifespan(app: FastAPI):
             db.commit()
             print(f"[*] Bootstrapped initial admin user: {bootstrap_admin.email}")
     except Exception as e:
-        print(f"[!] Warning: Admin bootstrap failed: {e}")
+        raise RuntimeError(f"Admin bootstrap failed: {e}") from e
     finally:
         db.close()
 

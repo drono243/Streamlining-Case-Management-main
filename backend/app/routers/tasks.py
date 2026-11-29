@@ -8,7 +8,13 @@ from app.models.task import Task
 from app.models.case import Case
 from app.models.client import Client
 from app.models.user import User, UserRole
-from app.auth import get_current_user, require_lawyer_or_admin
+from app.auth import (
+    get_current_user,
+    require_lawyer_or_admin,
+    check_case_access,
+    check_client_access,
+    check_task_access,
+)
 from app.schemas.task import TaskCreate, TaskUpdate, TaskResponse
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -139,6 +145,11 @@ def create_task(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Linked case '{payload.case_id}' does not exist.",
             )
+        if not check_case_access(found_case, current_user, db):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorized to create tasks for this case.",
+            )
         resolved_case_id = found_case.id
         if not resolved_client_id:
             resolved_client_id = found_case.client_id
@@ -150,6 +161,11 @@ def create_task(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Linked client '{resolved_client_id}' does not exist.",
+            )
+        if not resolved_case_id and not check_client_access(found_client, current_user, db):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorized to create tasks for this client.",
             )
 
     # Normalize status: 'Open' becomes 'Pending'
@@ -214,13 +230,11 @@ def update_task(
             detail=f"Task with ID {task_id} not found.",
         )
 
-    # Staff can only update tasks assigned to them
-    if current_user.role == UserRole.STAFF.value:
-        if current_user.full_name.lower() not in (task.assigned_to or "").lower():
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not authorized to edit this task.",
-            )
+    if not check_task_access(task, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to edit this task.",
+        )
 
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -235,6 +249,11 @@ def update_task(
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Linked case '{raw_case}' does not exist.",
+                )
+            if not check_case_access(found_case, current_user, db):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorized to link this task to that case.",
                 )
             task.case_id = found_case.id
             if not task.client_id:
@@ -251,6 +270,11 @@ def update_task(
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Linked client '{raw_client}' does not exist.",
+                )
+            if not check_client_access(found_client, current_user, db):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorized to link this task to that client.",
                 )
             task.client_id = found_client.id
 
@@ -282,6 +306,11 @@ def delete_task(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Task with ID {task_id} not found.",
+        )
+    if not check_task_access(task, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to delete this task.",
         )
     db.delete(task)
     db.commit()

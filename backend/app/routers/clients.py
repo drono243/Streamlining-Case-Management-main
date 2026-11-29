@@ -7,7 +7,11 @@ from app.database import get_db
 from app.models.client import Client
 from app.models.case import Case
 from app.models.user import User, UserRole
-from app.auth import get_current_user, require_lawyer_or_admin
+from app.auth import (
+    get_current_user,
+    require_lawyer_or_admin,
+    check_client_access,
+)
 from app.schemas.client import (
     ClientCreate,
     ClientUpdate,
@@ -174,6 +178,11 @@ def update_client(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Client with ID '{client_id}' not found",
         )
+    if not check_client_access(client, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to update this client.",
+        )
 
     update_data = payload.model_dump(exclude_unset=True)
     for key, value in update_data.items():
@@ -207,6 +216,11 @@ def delete_client(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Client with ID '{client_id}' not found",
+        )
+    if not check_client_access(client, current_user, db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to delete this client.",
         )
 
     db.delete(client)

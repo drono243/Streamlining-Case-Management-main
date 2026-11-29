@@ -161,3 +161,26 @@ def check_case_access(case, user: User, db: Optional[Session] = None) -> bool:
 
     return False
 
+
+def check_client_access(client, user: User, db: Session) -> bool:
+    """Allows a non-admin to manage a client only when all linked matters are accessible."""
+    if user.role == UserRole.ADMIN.value:
+        return True
+
+    cases = client.cases
+    return bool(cases) and all(check_case_access(case, user, db) for case in cases)
+
+
+def check_task_access(task, user: User, db: Session) -> bool:
+    """Checks access to a task through its matter, client, or explicit assignee."""
+    if user.role == UserRole.ADMIN.value:
+        return True
+    if task.case:
+        return check_case_access(task.case, user, db)
+    if task.client:
+        return check_client_access(task.client, user, db)
+    return bool(
+        task.assigned_to
+        and user.full_name.strip().lower() in task.assigned_to.strip().lower()
+    )
+
