@@ -1,30 +1,105 @@
 # CaseMate AI
 
-**A secure, AI-assisted workspace for managing legal cases, clients, documents, and deadlines.**
+<p align="center">
+  <strong>A clear, secure workspace for the work behind every case.</strong><br>
+  <sub>Case management · Client records · Documents · Hearings · Tasks · AI-assisted workflows</sub>
+</p>
 
-CaseMate AI brings day-to-day legal practice workflows together in one place, with a React interface, a FastAPI backend, and optional AI and WhatsApp integrations.
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="CaseMate AI dashboard showing fictional case, client, and hearing summaries" width="100%">
+</p>
 
-## At a glance
+<p align="center">
+  <a href="#demo-checklist">✅ Demo checks</a> ·
+  <a href="#product-tour">Product tour</a> ·
+  <a href="#getting-started">Get started</a> ·
+  <a href="#security-and-privacy">Security</a>
+</p>
 
-- **Cases and clients** — Keep matter details, contacts, hearings, and activity organized.
-- **Documents** — Upload and review PDF and DOCX files, extract text, and work with case materials.
+CaseMate AI brings day-to-day legal practice workflows together in a React and TypeScript interface backed by FastAPI, with optional AI and WhatsApp integrations.
+
+## What it does
+
+- **Cases and clients** — Organize matter details, contacts, hearings, and case activity.
+- **Documents** — Manage PDF and DOCX files, extract text, and work with case materials.
 - **AI assistant** — Ask questions about case documents with retrieval-augmented generation (RAG).
-- **Court order reader** — Extract dates, instructions, and action items from text-based court-order PDFs for lawyer review.
-- **Tasks and reminders** — Track work and schedule case-specific WhatsApp reminders.
+- **Court order reader** — Extract dates, instructions, and action items from text-based court orders for lawyer review.
+- **Tasks and calendar** — Assign work, track completion, and see upcoming hearings.
+- **WhatsApp reminders** — Schedule case-specific client reminders through Meta WhatsApp Cloud API, or simulate delivery during development.
 - **Access control** — Authenticate users and scope access according to roles and case assignments.
-- **WhatsApp integration** — Connect Meta WhatsApp Cloud API for live delivery, or use simulation mode during development.
 
-## Screenshots
+## Demo checklist
 
-These previews use fictional demo records. Integrations are disabled or in mock mode; no live client data or credentials are shown.
+The checks below were exercised against an isolated database seeded with fictional records. Green checks mean the local demo flow was observed—not that a live provider or production deployment was certified.
+
+| Area | Verified in the local demo |
+|---|---|
+| Cases and clients | ✅ Loaded 7 fictional cases and 6 client records from the FastAPI backend |
+| Documents | ✅ Loaded 3 seeded PDF/DOCX records |
+| Calendar and tasks | ✅ Displayed 4 upcoming hearings; showed open and completed task states |
+| AI assistant | ✅ Returned a case-scoped response in **mock mode**; no external AI provider was called |
+| WhatsApp reminders | ✅ Created a reminder and exercised **Send Now**; the result was `Simulated (Mock)` and no message was sent to Meta |
+| Court order reader | ✅ 9 focused backend tests passed; the screenshot shows the PDF selection and lawyer-review gate, not an AI finding |
+
+## Product tour
+
+All screenshots use fictional demo data. The assistant and WhatsApp screenshots are explicitly in mock/simulation mode; they contain no live client records, API keys, or delivery claims.
 
 <table>
   <tr>
-    <td align="center"><strong>Dashboard</strong><br><img src="docs/screenshots/dashboard.png" alt="CaseMate AI dashboard with fictional case and task summaries" width="100%"></td>
-    <td align="center"><strong>Case management</strong><br><img src="docs/screenshots/cases.png" alt="Cases list showing a fictional legal matter" width="100%"></td>
+    <td width="50%" valign="top">
+      <strong>✅ Case management</strong><br>
+      <sub>Searchable matters with status, priority, lawyer, and hearing details.</sub><br><br>
+      <img src="docs/screenshots/cases.png" alt="Seven fictional cases with status, priority, and assigned lawyer" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>✅ Client records</strong><br>
+      <sub>Contacts and linked matter counts from the seeded demo database.</sub><br><br>
+      <img src="docs/screenshots/clients.png" alt="Six fictional client records and their matter counts" width="100%">
+    </td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><strong>WhatsApp Reminder Center</strong><br><img src="docs/screenshots/reminders.png" alt="WhatsApp Reminder Center in demo mode" width="80%"></td>
+    <td width="50%" valign="top">
+      <strong>✅ Document library</strong><br>
+      <sub>PDF and DOCX records linked to their related matters.</sub><br><br>
+      <img src="docs/screenshots/documents.png" alt="Document library with fictional PDF and DOCX records" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>✅ Court order review gate</strong><br>
+      <sub>Select a PDF and case; extracted facts require lawyer verification before approval.</sub><br><br>
+      <img src="docs/screenshots/court-order-reader.png" alt="Court order reader selecting a fictional PDF and requiring lawyer review" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>✅ Hearing calendar</strong><br>
+      <sub>Upcoming court appearances displayed on the monthly calendar.</sub><br><br>
+      <img src="docs/screenshots/calendar.png" alt="December 2026 calendar with four fictional hearings" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>✅ Task tracking</strong><br>
+      <sub>Assignments, due dates, priorities, and open work.</sub><br><br>
+      <img src="docs/screenshots/tasks.png" alt="Task list with fictional assignments, priorities, and due dates" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>✅ Completion state</strong><br>
+      <sub>A completed demo task shown with its check mark and status.</sub><br><br>
+      <img src="docs/screenshots/task-completed.png" alt="Completed demo task with a check mark" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>✅ AI assistant (mock)</strong><br>
+      <sub>Shows the case context and a mock response with the lawyer-review warning.</sub><br><br>
+      <img src="docs/screenshots/ai-assistant.png" alt="CaseMate AI Assistant returning an explicitly labeled mock response" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <strong>✅ WhatsApp reminders (simulated)</strong><br>
+      <sub>Reminder scheduling and mock dispatch; no live WhatsApp message was sent.</sub><br><br>
+      <img src="docs/screenshots/reminders.png" alt="Reminder Center showing a simulated mock reminder" width="80%">
+    </td>
   </tr>
 </table>
 
